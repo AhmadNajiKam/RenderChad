@@ -1,6 +1,8 @@
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <utility>
 #include <vector>
 // TODO: Should refactor everything to multiple classes in multiple files after
 // making sure everything works
@@ -86,6 +88,36 @@ void setPixelColor(int x_coordinate, int y_coordinate, pixelColor color,
   frameBuffer[pos + 2] = color.red;
   frameBuffer[pos + 3] = color.attribute;
 }
+void drawLine(int ax, int ay, int bx, int by,
+              std::vector<std::uint8_t> &frameBuffer, pixelColor lineColor,
+              const HEADER &imageHeader) {
+  if (ax < 0 || ax >= imageHeader.width || ay < 0 || ay >= imageHeader.height) {
+    std::cerr << "drawLine: starting coordinates are out of range\n";
+    return;
+  }
+
+  if (bx < 0 || bx >= imageHeader.width || by < 0 || by >= imageHeader.height) {
+    std::cerr << "drawLine: ending coordinates are out of range\n";
+    return;
+  }
+  bool steep = std::abs(by - ay) > std::abs(bx - ax);
+  if (ax > bx) {
+    std::swap(ax, bx);
+    std::swap(ay, by);
+  }
+  if (steep) {
+    std::swap(ax, ay);
+    std::swap(bx, by);
+  }
+  for (int x = ax; x <= bx; x++) {
+    float t = (x - ax) / static_cast<float>(bx - ax);
+    int y = std::round(ay + t * (by - ay));
+    if (steep)
+      setPixelColor(y, x, lineColor, frameBuffer, imageHeader);
+    else
+      setPixelColor(x, y, lineColor, frameBuffer, imageHeader);
+  }
+}
 int main() {
 
   std::vector<uint8_t> frameBuffer;
@@ -96,24 +128,12 @@ int main() {
   }
   HEADER imageTestHeader = {0, 0, 2, 0, 0, 0, 0, 0, 64, 64, 32, 8};
   fillImageHeader(imageTestHeader, frameBuffer);
-  fillImageWithColor({120, 0, 200, 255}, imageTestHeader, frameBuffer);
+  fillImageWithColor({0, 0, 0, 255}, imageTestHeader, frameBuffer);
   // Test: Draw a small square
-  setPixelColor(10, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(10, 11, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(10, 12, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(10, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(10, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(11, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(12, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(10, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(11, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(12, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 10, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 11, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 12, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
-  setPixelColor(13, 13, {255, 255, 255, 255}, frameBuffer, imageTestHeader);
+  drawLine(7, 3, 12, 37, frameBuffer, {255, 0, 0, 255}, imageTestHeader);
+  drawLine(62, 53, 12, 37, frameBuffer, {0, 255, 0, 255}, imageTestHeader);
+  drawLine(62, 53, 7, 3, frameBuffer, {255, 255, 255, 255}, imageTestHeader);
+  drawLine(7, 3, 62, 53, frameBuffer, {0, 0, 255, 255}, imageTestHeader);
   writeFrameBufferToTGA(Image, frameBuffer);
   return 0;
 }

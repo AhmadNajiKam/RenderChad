@@ -172,6 +172,7 @@ void drawLine(int ax, int ay, int bx, int by,
       setPixelColor(x, y, lineColor, frameBuffer, imageHeader);
   }
 }
+
 void fillTriangle(int ax, int ay, int bx, int by, int cx, int cy,
                   std::vector<std::uint8_t> &frameBuffer, pixelColor fillColor,
                   const HEADER &imageHeader) {
@@ -180,9 +181,21 @@ void fillTriangle(int ax, int ay, int bx, int by, int cx, int cy,
   maxY = std::max(std::max(ay, by), cy);
   minX = std::min(std::min(ax, bx), cx);
   minY = std::min(std::min(ay, by), cy);
+  bool edge1, edge2, edge3; // This is the result of plugging the test points
+                            // into the 3 implicit line equations
+  auto equation = [](int x, int y, int ax, int ay, int bx, int by) -> bool {
+    int a = -1 * (by - ay);
+    int b = bx - ax;
+    int c = (-1 * a * ax) + (-1 * b * ay);
+    return ((a * x) + (b * y) + c) < 0;
+  };
   for (int i = minY + 1; i < maxY; i++) {
     for (int j = minX + 1; j < maxX; j++) {
-      setPixelColor(j, i, fillColor, frameBuffer, imageHeader);
+      edge1 = equation(j, i, ax, ay, bx, by);
+      edge2 = equation(j, i, bx, by, cx, cy);
+      edge3 = equation(j, i, cx, cy, ax, ay);
+      if (edge1 && edge2 && edge3)
+        setPixelColor(j, i, fillColor, frameBuffer, imageHeader);
     }
   }
 }
@@ -194,6 +207,7 @@ void drawTriangle(int ax, int ay, int bx, int by, int cx, int cy,
   drawLine(bx, by, cx, cy, frameBuffer, lineColor, imageHeader);
   drawLine(cx, cy, ax, ay, frameBuffer, lineColor, imageHeader);
 }
+
 void drawMeshOnFrameBuffer(std::vector<std::uint8_t> &frameBuffer,
                            std::ifstream &model,
                            std::vector<modelPixelData> pixelHistory,
@@ -279,6 +293,13 @@ int main() {
                imageTestHeader);
   drawTriangle(115, 83, 80, 90, 85, 120, frameBuffer, {255, 0, 0, 255},
                imageTestHeader);
+  fillTriangle(7, 45, 35, 100, 45, 60, frameBuffer, {0, 0, 255, 255},
+               imageTestHeader);
+  fillTriangle(120, 35, 90, 5, 45, 110, frameBuffer, {0, 255, 0, 255},
+               imageTestHeader);
+  fillTriangle(115, 83, 80, 90, 85, 120, frameBuffer, {255, 0, 0, 255},
+               imageTestHeader);
+
   writeFrameBufferToTGA(Image, frameBuffer);
   return 0;
 }

@@ -1,7 +1,9 @@
 #include "utils.hpp"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <sstream>
+#include <vector>
 void fillImageHeader(const HEADER &imageHeader, std::vector<uint8_t> &image) {
   image.push_back(imageHeader.idlength);
   image.push_back(imageHeader.colourmaptype);
@@ -174,9 +176,48 @@ void fillTriangle(int ax, int ay, int bx, int by, int cx, int cy,
 void drawTriangle(int ax, int ay, int bx, int by, int cx, int cy,
                   std::vector<std::uint8_t> &frameBuffer, pixelColor lineColor,
                   const HEADER &imageHeader) {
-  drawLine(ax, ay, bx, by, frameBuffer, lineColor, imageHeader);
-  drawLine(bx, by, cx, cy, frameBuffer, lineColor, imageHeader);
-  drawLine(cx, cy, ax, ay, frameBuffer, lineColor, imageHeader);
+
+  if (ay > by) {
+    std::swap(ax, bx);
+    std::swap(ay, by);
+  }
+  if (ay > cy) {
+    std::swap(ax, cx);
+    std::swap(ay, cy);
+  }
+  if (by > cy) {
+    std::swap(bx, cx);
+    std::swap(by, cy);
+  }
+
+  int totalHeight = cy - ay;
+  if (ay != by) {
+    int segmentHeight = by - ay;
+    for (int y = ay; y <= by; y++) {
+
+      int x1 = ax + ((cx - ax) * (y - ay)) / totalHeight;
+      int x2 = ax + ((bx - ax) * (y - ay)) / segmentHeight;
+      setPixelColor(x1, y, lineColor, frameBuffer, imageHeader);
+      setPixelColor(x2, y, lineColor, frameBuffer, imageHeader);
+      for (int j = std::min(x1, x2); j < std::max(x1, x2); j++)
+        setPixelColor(j, y, lineColor, frameBuffer, imageHeader);
+    }
+  }
+  if (by != cy) {
+    int segmentHeight = cy - by;
+    for (int y = by; y <= cy; y++) {
+
+      int x1 = ax + ((cx - ax) * (y - ay)) / totalHeight;
+      int x2 = bx + ((cx - bx) * (y - by)) / segmentHeight;
+      setPixelColor(x1, y, lineColor, frameBuffer, imageHeader);
+      setPixelColor(x2, y, lineColor, frameBuffer, imageHeader);
+      for (int j = std::min(x1, x2); j < std::max(x1, x2); j++)
+        setPixelColor(j, y, lineColor, frameBuffer, imageHeader);
+    }
+  }
+  //  drawLine(ax, ay, bx, by, frameBuffer, lineColor, imageHeader);
+  //  drawLine(bx, by, cx, cy, frameBuffer, lineColor, imageHeader);
+  //  drawLine(cx, cy, ax, ay, frameBuffer, lineColor, imageHeader);
 }
 
 void drawMeshOnFrameBuffer(std::vector<std::uint8_t> &frameBuffer,
@@ -231,21 +272,9 @@ void drawMeshOnFrameBuffer(std::vector<std::uint8_t> &frameBuffer,
             by >= imageHeader.height || cy >= imageHeader.height)
           continue;
 
-        // 1. Create a unique "ID" for this triangle by mixing the vertex
-        // indices.
-        //    We use large prime numbers (like 73856093) to scatter the bits and
-        //    avoid patterns.
-        unsigned int hash =
-            (aIndex * 73856093) ^ (bIndex * 19349663) ^ (cIndex * 83492791);
-
-        // 2. Extract R, G, B from this hash
-        uint8_t r = hash & 0xFF;         // Take the last 8 bits
-        uint8_t g = (hash >> 8) & 0xFF;  // Take the middle 8 bits
-        uint8_t b = (hash >> 16) & 0xFF; // Take the high 8 bits
-
         // 3. Draw with this stable color
-        fillTriangle(ax, ay, bx, by, cx, cy, frameBuffer,
-                     {r, g, b, 255}, // Alpha 255
+        drawTriangle(ax, ay, bx, by, cx, cy, frameBuffer,
+                     {0, 0, 255, 255}, // Alpha 255
                      imageHeader);
       }
     }
